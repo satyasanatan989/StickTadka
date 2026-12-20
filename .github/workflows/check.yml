@@ -1,0 +1,29 @@
+name: Check animation kit
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Validate scripts and create the offline player
+        run: |
+          for f in kit/setup.sh engine/*.sh; do bash -n "$f"; done
+          python3 -m compileall -q engine examples kit preview.py
+          for f in engine/tools/*.js engine/template/web/*.js examples/raju-golu/web/*.js; do node --check "$f"; done
+          python3 preview.py
+          python3 - <<'PY'
+          from pathlib import Path
+          import json
+          for folder in ("engine", "examples", "kit"):
+              for file in Path(folder).rglob("*.json"):
+                  json.loads(file.read_text(encoding="utf-8"))
+          page = Path("StickTadka.html").read_text(encoding="utf-8")
+          assert page.count("srcdoc=") == 2
+          assert page.count("data:font/ttf;base64,") == 4
+          assert "HINGLISH_SCENE" not in page and "ENGLISH_SCENE" not in page
+          PY
