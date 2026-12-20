@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>StickTadka · Screening room</title>
+<style>
+*{box-sizing:border-box}body{background:#191624;color:#fff8e9;font:16px system-ui,sans-serif;margin:0}
+main{width:min(890px,92%);margin:4vh auto;display:grid;grid-template-columns:1fr auto;align-items:center;gap:48px}
+h1{font:900 clamp(40px,6vw,70px)/1 system-ui;letter-spacing:-.07em;margin:10px 0 34px}h1 span{color:#ff9863}
+h2{font-size:26px;margin:18px 0 6px}p{color:#d6cee3;line-height:1.55}small{letter-spacing:.14em;color:#cfef8b;font-weight:bold}button,select{font:inherit;cursor:pointer;color:inherit;background:#332c45;border:1px solid #675b7b;border-radius:14px;padding:11px 16px}
+select{width:100%;margin:16px 0}button:hover{border-color:#cfef8b}button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #ff9863}
+#play{background:#cfef8b;color:#191624;font-weight:bold;min-width:100px}
+nav{display:flex;gap:10px;align-items:center;flex-wrap:wrap}input{display:block;width:100%;accent-color:#ff9863;margin:16px 0}
+time{font:14px monospace;color:#ffe5c9}
+figure{width:min(42vw,48vh,380px);margin:0;aspect-ratio:9/16;border-radius:26px;overflow:hidden;outline:3px solid #fff8e9;background:#100e18}
+iframe{width:100%;height:100%;border:0;display:block}iframe[hidden]{display:none}
+details{max-width:890px;margin:20px auto;padding:0 18px;color:#b9aeca;font-size:13px}summary{cursor:pointer}pre{white-space:pre-wrap}
+@media(max-width:680px){main{display:flex;flex-direction:column-reverse;gap:22px;margin:20px auto}figure{width:min(63vw,30vh)}section{width:100%}h1{font-size:36px;margin:4px 0 8px}h2{font-size:19px;margin:5px 0}p{font-size:14px;margin:4px 0}select{margin:8px 0}button{padding:9px 10px}}
+</style></head>
+<body><main><section>
+<small>9:16 &nbsp; / &nbsp; SILENT PREVIEW</small><h1>Stick<span>Tadka</span></h1>
+<label for="reel">Choose a storyboard</label>
+<select id="reel"><option>Raju &amp; Golu · Hinglish</option><option>The pirate’s eye patch · English</option></select>
+<h2 id="title">The 1% rule</h2><p id="description">Two friends take different paths. See how a small daily change compounds in this fictional example.</p>
+<input type="range" id="seek" min="0" step="1" value="0" aria-label="Frame">
+<nav><button id="play">Play</button><button id="back" aria-label="Previous shot">← Shot</button><button id="next" aria-label="Next shot">Shot →</button><time id="timer"></time></nav>
+<p id="status" role="status">Loading the storyboard…</p>
+</section><figure>
+<iframe title="Raju and Golu" srcdoc="HINGLISH_SCENE"></iframe>
+<iframe title="Pirate story" hidden srcdoc="ENGLISH_SCENE"></iframe>
+</figure></main><details><summary>Credits and font licenses</summary><pre>LICENSE_TEXT</pre></details>
+<script>
+const el = id => document.getElementById(id), frames = [...document.querySelectorAll('iframe')];
+let scene, frame=0, playing=false, request, start, spans;
+function pause(){playing=false;cancelAnimationFrame(request);el('play').textContent='Play'}
+function show(n){
+ frame=Math.max(0,Math.min(scene.TOTAL_FRAMES-1,n));
+ scene.renderFrame(frame);el('seek').value=frame;
+ el('timer').textContent=(frame/30).toFixed(1)+' / '+scene.DUR.toFixed(1)+' s';
+ el('status').textContent='Shot '+(spans.filter(x=>x<=frame).length)+' of '+spans.length+' · 30 fps timeline';
+}
+function select(){
+ pause();const i=el('reel').selectedIndex;
+ frames.forEach((f,j)=>f.hidden=i!==j);scene=frames[i].contentWindow;
+ el('title').textContent=i?'Why the eye patch?':'The 1% rule';
+ el('description').textContent=i?'A pirate moves from bright sun to a dark deck. The story explores one theory about eye patches.':'Two friends take different paths. See how a small daily change compounds in this fictional example.';
+ spans=scene.SHOT_SPANS.map(s=>Math.round(s[0]*30));
+ el('seek').max=scene.TOTAL_FRAMES-1;show(0)
+}
+function tick(now){
+ const n=Math.floor((now-start)*.03);
+ if(n!==frame)show(n);
+ if(frame>=scene.TOTAL_FRAMES-1)pause();else if(playing)request=requestAnimationFrame(tick)
+}
+window.addEventListener('load',async()=>{
+ try{
+ await Promise.all(frames.map(f=>f.contentDocument.fonts.load('700 40px Poppins')));
+ select();el('reel').onchange=select;
+ el('seek').oninput=e=>{pause();show(+e.target.value)};
+ el('next').onclick=()=>{pause();show(spans.find(x=>x>frame)??0)};
+ el('back').onclick=()=>{pause();show(spans[Math.max(0,spans.filter(x=>x<=frame).length-2)])};
+ el('play').onclick=()=>{if(playing)return pause();if(frame===scene.TOTAL_FRAMES-1)show(0);playing=true;el('play').textContent='Pause';start=performance.now()-frame*1000/30;request=requestAnimationFrame(tick)};
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()})
+ }catch(e){el('status').textContent='Could not load the scenes. Open the generated StickTadka.html file.'}
+});
+</script></body></html>
